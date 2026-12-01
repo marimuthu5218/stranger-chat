@@ -50,7 +50,7 @@ export const reportController = {
   },
   async unblockUser(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await reportService.unblockUser(req.user!.guestId, req.params.userId);
+      const result = await reportService.unblockUser(req.user!.guestId, String(req.params.userId));
       sendSuccess(res, result, HTTP_STATUS.OK);
     } catch (err) {
       next(err);

@@ -1,6 +1,5 @@
 import mongoose from 'mongoose';
 import { env } from '../../config/env.config';
-import { redisClient } from '../../config/redis.config';
 import { HTTP_STATUS } from '../../shared/constants/http-status';
 import { AppError } from '../../shared/errors/app-error';
 import { logger } from '../../shared/utils/logger';
@@ -9,7 +8,7 @@ import { GuestSessionModel } from '../auth/guest-session.model';
 import { ConversationModel } from '../chat/conversation.model';
 import { MessageModel } from '../chat/message.model';
 import { chatService } from '../chat/chat.service';
-import { MATCH_KEYS, matchQueue } from '../matchmaking/match.queue';
+import { matchQueue } from '../matchmaking/match.queue';
 import { BlockModel } from '../users/block.model';
 import { UserModel } from '../users/user.model';
 import { BanModel } from './ban.model';

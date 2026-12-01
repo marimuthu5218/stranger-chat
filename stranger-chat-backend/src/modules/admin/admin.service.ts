@@ -1,5 +1,5 @@
 import { isDatabaseHealthy } from '../../config/database.config';
-import { isRedisHealthy, redisClient } from '../../config/redis.config';
+import { isRedisHealthy } from '../../config/redis.config';
 import { HTTP_STATUS } from '../../shared/constants/http-status';
 import { AppError } from '../../shared/errors/app-error';
 import { getOnlineUserCount } from '../../sockets/presence.socket';

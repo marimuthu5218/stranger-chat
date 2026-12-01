@@ -27,7 +27,7 @@ export const adminController = {
   async reviewReport(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const role = req.user!.role === 'admin' ? 'admin' : 'moderator';
-      const result = await adminService.reviewReport(req.params.id, req.user!.guestId, role, req.body);
+      const result = await adminService.reviewReport(String(req.params.id), req.user!.guestId, role, req.body);
       sendSuccess(res, result, HTTP_STATUS.OK);
     } catch (err) {
       next(err);
@@ -36,7 +36,7 @@ export const adminController = {
   async banUser(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const role = req.user!.role === 'admin' ? 'admin' : 'moderator';
-      const result = await adminService.banUser(req.params.id, req.user!.guestId, role, req.body);
+      const result = await adminService.banUser(String(req.params.id), req.user!.guestId, role, req.body);
       sendSuccess(res, result, HTTP_STATUS.CREATED);
     } catch (err) {
       next(err);
@@ -52,7 +52,7 @@ export const adminController = {
   async reviewAppeal(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const role = req.user!.role === 'admin' ? 'admin' : 'moderator';
-      const data = await adminService.reviewAppeal(req.params.id, req.user!.guestId, role, req.body);
+      const data = await adminService.reviewAppeal(String(req.params.id), req.user!.guestId, role, req.body);
       sendSuccess(res, data, HTTP_STATUS.OK);
     } catch (err) {
       next(err);
