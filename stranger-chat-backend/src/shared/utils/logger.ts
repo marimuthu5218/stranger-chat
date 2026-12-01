@@ -1,31 +1,29 @@
 import pino from 'pino';
-import { env } from '../../config/env.config';
+
+const isProd = process.env.NODE_ENV === 'production';
+
+let hasPinoPretty = false;
+if (!isProd) {
+  try {
+    require.resolve('pino-pretty');
+    hasPinoPretty = true;
+  } catch {
+    hasPinoPretty = false;
+  }
+}
 
 export const logger = pino({
-  level: env.IS_TEST ? 'silent' : env.IS_PROD ? 'info' : 'debug',
-  redact: {
-    paths: [
-      'req.headers.authorization',
-      'req.headers.cookie',
-      'res.headers["set-cookie"]',
-      '*.password',
-      '*.token',
-      '*.accessToken',
-      '*.refreshToken',
-      '*.content',
-      '*.messageContent',
-    ],
-    censor: '[REDACTED]',
-  },
-  transport:
-    env.NODE_ENV === 'development'
-      ? {
+  level: process.env.LOG_LEVEL || (isProd ? 'info' : 'debug'),
+  ...(hasPinoPretty
+    ? {
+        transport: {
           target: 'pino-pretty',
           options: {
             colorize: true,
             translateTime: 'SYS:standard',
             ignore: 'pid,hostname',
           },
-        }
-      : undefined,
+        },
+      }
+    : {}),
 });
