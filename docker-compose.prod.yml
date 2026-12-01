@@ -1,0 +1,161 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "25m"
+    max-file: "5"
+
+x-backend-common: &backend-common
+  build:
+    context: ./stranger-chat-backend
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  logging: *default-logging
+  environment:
+    NODE_ENV: production
+    PORT: 4000
+    TRUST_PROXY: 1
+    APP_ORIGIN: ${APP_ORIGIN}
+    MONGODB_URI: mongodb://${MONGO_APP_USER}:${MONGO_APP_PASSWORD}@mongo:27017/strangerchat?authSource=strangerchat
+    REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+    JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+    JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+    JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-7}
+    FINGERPRINT_SALT: ${FINGERPRINT_SALT}
+    COMMUNITY_GUIDELINES_VERSION: ${COMMUNITY_GUIDELINES_VERSION:-1.0}
+    MESSAGE_RETENTION_HOURS: ${MESSAGE_RETENTION_HOURS:-24}
+    REPORT_RETENTION_DAYS: ${REPORT_RETENTION_DAYS:-30}
+    MATCHMAKING_TIMEOUT_MS: ${MATCHMAKING_TIMEOUT_MS:-60000}
+    STUN_URLS: ${STUN_URLS}
+    TURN_URLS: ${TURN_URLS}
+    TURN_SHARED_SECRET: ${TURN_SHARED_SECRET}
+    TURN_CREDENTIAL_TTL_SECONDS: ${TURN_CREDENTIAL_TTL_SECONDS:-600}
+  depends_on:
+    mongo:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  networks:
+    - internal
+  deploy:
+    resources:
+      limits:
+        cpus: "1.0"
+        memory: 512M
+
+services:
+  mongo:
+    image: mongo:8.0
+    container_name: strangerchat-mongo-prod
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["mongod", "--config", "/etc/mongo/mongod.conf"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_APP_USER: ${MONGO_APP_USER}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+    volumes:
+      - mongo_prod_data:/data/db
+      - ./infra/mongo/mongod.conf:/etc/mongo/mongod.conf:ro
+      - ./infra/mongo/init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh -u \"$MONGO_INITDB_ROOT_USERNAME\" -p \"$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.adminCommand(\"ping\")' --quiet"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - internal
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: strangerchat-redis-prod
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - redis_prod_data:/data
+      - ./infra/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  backend-1:
+    <<: *backend-common
+    container_name: strangerchat-backend-1
+
+  backend-2:
+    <<: *backend-common
+    container_name: strangerchat-backend-2
+
+  frontend:
+    build:
+      context: ./stranger-chat-frontend
+      dockerfile: Dockerfile
+    container_name: strangerchat-frontend-prod
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - internal
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: strangerchat-nginx-prod
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
+      - ./certbot/www:/var/www/certbot:ro
+      - ./certbot/conf:/etc/letsencrypt:ro
+    depends_on:
+      backend-1:
+        condition: service_healthy
+      backend-2:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    networks:
+      - internal
+      - edge
+
+  coturn:
+    image: coturn/coturn:4.6.3-alpine
+    container_name: strangerchat-coturn
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      - "-c"
+      - "/etc/coturn/turnserver.conf"
+      - "--realm=${TURN_DOMAIN}"
+      - "--static-auth-secret=${TURN_SHARED_SECRET}"
+      - "--external-ip=${PUBLIC_SERVER_IP}"
+      - "--cert=/etc/letsencrypt/live/strangerchat/fullchain.pem"
+      - "--pkey=/etc/letsencrypt/live/strangerchat/privkey.pem"
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "5349:5349/tcp"
+      - "49152-49352:49152-49352/udp"
+    volumes:
+      - ./infra/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+      - ./certbot/conf:/etc/letsencrypt:ro
+    networks:
+      - edge
+
+volumes:
+  mongo_prod_data:
+  redis_prod_data:
+
+networks:
+  internal:
+    internal: true
+  edge:
+    driver: bridge

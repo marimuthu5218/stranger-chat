@@ -1,0 +1,75 @@
+services:
+  mongo:
+    image: mongo:8.0
+    container_name: strangerchat-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: strangerchat-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./stranger-chat-backend
+      dockerfile: Dockerfile
+    container_name: strangerchat-backend
+    restart: unless-stopped
+    env_file:
+      - ./stranger-chat-backend/.env
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/strangerchat
+      REDIS_URL: redis://redis:6379
+      APP_ORIGIN: http://localhost,http://localhost:4200
+    ports:
+      - "4000:4000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./stranger-chat-frontend
+      dockerfile: Dockerfile
+    container_name: strangerchat-frontend
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: strangerchat-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+
+volumes:
+  mongo_data:
+  redis_data:

@@ -1,0 +1,180 @@
+name: StrangerChat CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-ci:
+    name: Backend Typecheck & Jest Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: stranger-chat-backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: stranger-chat-backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run Jest unit & integration tests
+        env:
+          NODE_ENV: test
+          JWT_ACCESS_SECRET: ci-access-secret-32-chars-minimum-0001
+          JWT_REFRESH_SECRET: ci-refresh-secret-32-chars-minimum-0002
+          AGE_ASSURANCE_SECRET: ci-age-secret-32-chars-minimum-000003
+        run: npm test
+
+  frontend-build:
+    name: Angular Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: stranger-chat-frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: stranger-chat-frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Angular production bundle
+        run: npx ng build --configuration=production
+
+  docker-validate:
+    name: Docker Compose Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate development docker-compose.yml
+        run: docker compose -f docker-compose.yml config -q
+
+      - name: Validate production docker-compose.prod.yml (if present)
+        run: |
+          if [ -f docker-compose.prod.yml ]; then
+            if [ -f .env.prod.example ]; then
+              docker compose --env-file .env.prod.example -f docker-compose.prod.yml config -q
+            else
+              docker compose -f docker-compose.prod.yml config -q
+            fi
+          fi
+
+  e2e-playwright:
+    name: Playwright E2E Suite
+    runs-on: ubuntu-latest
+    needs: [backend-ci, frontend-build]
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ ping: 1 })' --quiet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install backend & frontend dependencies
+        run: |
+          npm --prefix stranger-chat-backend ci
+          npm --prefix stranger-chat-frontend ci
+
+      - name: Install Playwright Chromium
+        working-directory: stranger-chat-frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Start Backend API (port 4000)
+        working-directory: stranger-chat-backend
+        env:
+          NODE_ENV: development
+          PORT: 4000
+          MONGODB_URI: mongodb://127.0.0.1:27017/strangerchat_ci
+          REDIS_URL: redis://127.0.0.1:6379
+          CORS_ORIGIN: http://localhost:4200
+          JWT_ACCESS_SECRET: ci-access-secret-32-chars-minimum-0001
+          JWT_REFRESH_SECRET: ci-refresh-secret-32-chars-minimum-0002
+          AGE_ASSURANCE_SECRET: ci-age-secret-32-chars-minimum-000003
+        run: |
+          nohup npx tsx src/server.ts > backend-ci.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:4000/api/health > /dev/null; then
+              echo "Backend is healthy"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat backend-ci.log
+          exit 1
+
+      - name: Start Angular Frontend (port 4200)
+        working-directory: stranger-chat-frontend
+        run: |
+          nohup npx ng serve --host 127.0.0.1 --port 4200 > frontend-ci.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -fsS http://localhost:4200 > /dev/null; then
+              echo "Frontend is live"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat frontend-ci.log
+          exit 1
+
+      - name: Run Playwright E2E tests
+        working-directory: stranger-chat-frontend
+        env:
+          CI: true
+          E2E_BASE_URL: http://localhost:4200
+        run: npx playwright test
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: stranger-chat-frontend/playwright-report/
+          retention-days: 7

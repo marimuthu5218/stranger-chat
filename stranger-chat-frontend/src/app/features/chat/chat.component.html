@@ -1,0 +1,146 @@
+<div class="h-screen bg-canvas text-text-primary flex flex-col overflow-hidden">
+  <sc-navbar />
+
+  <div class="bg-danger/10 border-b border-danger/25 px-4 py-1.5 text-center text-xs text-red-200 flex items-center justify-center gap-2">
+    <lucide-icon [img]="ShieldAlert" class="w-3.5 h-3.5 text-red-400 shrink-0"></lucide-icon>
+    <span>18+ Only &middot; No nudity, hate speech, or harassment &middot; Do not ask for gender &middot; Violators will be banned.</span>
+  </div>
+
+  <div class="flex-1 max-w-5xl w-full mx-auto flex flex-col min-h-0 px-3 sm:px-6 py-4 gap-3">
+    @if (conversation(); as conv) {
+      <div class="rounded-2xl bg-surface border border-white/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <sc-avatar [seed]="conv.peer.avatarSeed" [nickname]="conv.peer.nickname" size="md" />
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-semibold text-sm sm:text-base">{{ conv.peer.nickname }}</h1>
+              <span [class]="chatEnded() ? 'bg-zinc-600/30 text-zinc-300 border-zinc-500/30' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'" class="rounded-full border px-2 py-0.5 text-[11px] font-medium">
+                {{ chatEnded() ? 'Disconnected' : 'Connected' }}
+              </span>
+            </div>
+            @if (conv.matchedInterests.length > 0) {
+              <div class="flex flex-wrap gap-1.5 mt-1">
+                @for (tag of conv.matchedInterests; track tag) {
+                  <span class="text-[11px] text-accent-secondary">#{{ tag }}</span>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" (click)="onBlockPeer()" class="inline-flex items-center gap-1.5 rounded-xl bg-canvas hover:bg-danger/15 border border-white/10 hover:border-danger/40 px-3 py-2 text-xs font-medium text-text-muted hover:text-red-300 transition cursor-pointer" title="Block Stranger">
+            <lucide-icon [img]="Ban" class="w-3.5 h-3.5"></lucide-icon>
+            <span class="hidden sm:inline">Block</span>
+          </button>
+
+          <button type="button" (click)="showReportModal.set(true)" class="inline-flex items-center gap-1.5 rounded-xl bg-canvas hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 px-3 py-2 text-xs font-medium text-text-muted hover:text-amber-300 transition cursor-pointer" title="Report Stranger">
+            <lucide-icon [img]="Flag" class="w-3.5 h-3.5"></lucide-icon>
+            <span class="hidden sm:inline">Report</span>
+          </button>
+
+          <button type="button" (click)="onEndChat()" [disabled]="chatEnded()" class="inline-flex items-center gap-1.5 rounded-xl bg-canvas hover:bg-white/5 disabled:opacity-40 border border-white/10 px-3 py-2 text-xs font-medium text-text-muted hover:text-text-primary transition cursor-pointer">
+            <lucide-icon [img]="PhoneOff" class="w-3.5 h-3.5"></lucide-icon>
+            <span class="hidden sm:inline">End</span>
+          </button>
+
+          <button type="button" (click)="onNextStranger()" class="inline-flex items-center gap-1.5 rounded-xl bg-accent-primary hover:bg-violet-500 transition px-3.5 py-2 text-xs font-semibold text-white cursor-pointer">
+            <lucide-icon [img]="SkipForward" class="w-3.5 h-3.5"></lucide-icon>
+            <span>Next Stranger</span>
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (safetyFeedback()) {
+      <div class="rounded-xl bg-emerald-500/15 border border-emerald-500/30 px-4 py-2 text-xs text-emerald-300">{{ safetyFeedback() }}</div>
+    }
+
+    <div #messageViewport class="flex-1 min-h-0 overflow-y-auto rounded-2xl bg-surface/60 border border-white/10 p-4 space-y-3">
+      @if (loading()) {
+        <p class="text-center text-sm text-text-muted py-8">Loading conversation...</p>
+      } @else if (messages().length === 0) {
+        <div class="text-center py-12 space-y-1">
+          <p class="text-sm font-medium text-text-primary">You are now connected with a stranger.</p>
+          <p class="text-xs text-text-muted">Say hello and keep the conversation respectful.</p>
+        </div>
+      }
+
+      @for (msg of messages(); track msg.clientMessageId) {
+        <div class="flex flex-col" [class.items-end]="msg.senderId === myGuestId()" [class.items-start]="msg.senderId !== myGuestId()">
+          <div [class]="msg.senderId === myGuestId() ? 'bg-accent-primary text-white rounded-2xl rounded-br-sm' : 'bg-surface-elevated border border-white/10 text-text-primary rounded-2xl rounded-bl-sm'" class="max-w-[82%] sm:max-w-[70%] px-4 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap">
+            {{ msg.content }}
+          </div>
+          <div class="flex items-center gap-1.5 mt-1 px-1 text-[11px] text-text-muted">
+            <span>{{ msg.createdAt | date: 'shortTime' }}</span>
+            @if (msg.senderId === myGuestId()) {
+              @if (msg.deliveryState === 'delivered') {
+                <lucide-icon [img]="CheckCheck" class="w-3.5 h-3.5 text-accent-secondary"></lucide-icon>
+              } @else if (msg.deliveryState === 'sending') {
+                <lucide-icon [img]="Check" class="w-3.5 h-3.5 text-text-muted"></lucide-icon>
+              } @else if (msg.deliveryState === 'failed') {
+                <lucide-icon [img]="AlertCircle" class="w-3.5 h-3.5 text-red-400"></lucide-icon>
+              }
+            }
+          </div>
+        </div>
+      }
+
+      @if (peerTyping()) {
+        <div class="flex items-center gap-2 text-xs text-accent-secondary px-2 py-1">
+          <span class="h-2 w-2 rounded-full bg-accent-secondary animate-bounce"></span>
+          <span>Stranger is typing...</span>
+        </div>
+      }
+
+      @if (endNotice()) {
+        <div class="rounded-xl bg-canvas/80 border border-white/10 p-4 text-center space-y-3 my-2">
+          <p class="text-sm text-text-muted">{{ endNotice() }}</p>
+          <button type="button" (click)="onNextStranger()" class="inline-flex items-center gap-2 rounded-xl bg-accent-primary hover:bg-violet-500 transition px-5 py-2.5 text-xs font-semibold text-white cursor-pointer">
+            <lucide-icon [img]="SkipForward" class="w-4 h-4"></lucide-icon>
+            <span>Find Next Stranger</span>
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (errorNotice()) {
+      <div class="rounded-xl bg-danger/15 border border-danger/40 px-4 py-2 text-xs text-red-300">{{ errorNotice() }}</div>
+    }
+
+    <div class="rounded-2xl bg-surface border border-white/10 p-3 flex items-end gap-3">
+      <textarea rows="1" maxlength="2000" [disabled]="chatEnded()" [ngModel]="draft()" (ngModelChange)="onDraftChange($event)" (keydown)="onKeydown($event)" placeholder="Type a message... (Enter to send, Shift+Enter for new line)" class="flex-1 resize-none bg-transparent text-sm text-text-primary placeholder:text-text-muted/60 focus:outline-none max-h-32 py-2 px-1 disabled:opacity-50"></textarea>
+
+      <button type="button" [disabled]="!canSend()" (click)="sendMessage()" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent-primary hover:bg-violet-500 disabled:opacity-40 transition px-4 py-2.5 text-sm font-semibold text-white cursor-pointer shrink-0">
+        <lucide-icon [img]="Send" class="w-4 h-4"></lucide-icon>
+        <span class="hidden sm:inline">Send</span>
+      </button>
+    </div>
+  </div>
+
+  @if (showReportModal()) {
+    <div class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-md rounded-2xl bg-surface border border-white/15 p-6 space-y-4">
+        <h2 class="text-lg font-bold">Report Stranger</h2>
+        <p class="text-xs text-text-muted">The last 20 messages will be frozen as moderation evidence. Violators face temporary suspension or permanent ban.</p>
+
+        <select [ngModel]="reportReason()" (ngModelChange)="reportReason.set($event)" class="w-full rounded-xl bg-canvas border border-white/10 px-3 py-2.5 text-sm text-text-primary">
+          <option value="nudity">Nudity / Explicit Content</option>
+          <option value="hate_speech">Hate Speech</option>
+          <option value="harassment">Harassment / Threats</option>
+          <option value="underage">Suspected Underage User</option>
+          <option value="gender_solicitation">Asking for Gender / Dating Solicitation</option>
+          <option value="spam">Spam / Scam</option>
+          <option value="other">Other Rule Violation</option>
+        </select>
+
+        <textarea rows="3" maxlength="500" [ngModel]="reportDetails()" (ngModelChange)="reportDetails.set($event)" placeholder="Optional context for moderators..." class="w-full rounded-xl bg-canvas border border-white/10 px-3 py-2.5 text-sm text-text-primary"></textarea>
+
+        <div class="flex justify-end gap-2">
+          <button type="button" (click)="showReportModal.set(false)" class="rounded-xl bg-canvas border border-white/10 px-4 py-2 text-xs text-text-muted cursor-pointer">Cancel</button>
+          <button type="button" (click)="onSubmitReport()" class="rounded-xl bg-danger hover:bg-red-600 px-4 py-2 text-xs font-semibold text-white cursor-pointer">Submit Report</button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

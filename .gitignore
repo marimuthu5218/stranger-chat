@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Environment & Secrets (keep *.example tracked)
+.env
+.env.*
+!.env.example
+!.env.prod.example
+
+# TLS Certificates & Private Keys
+certbot/conf/
+*.pem
+*.key
+*.crt
+
+# Build Outputs & Caches
+dist/
+out-tsc/
+.angular/
+.cache/
+*.tsbuildinfo
+
+# Test & Playwright Artifacts
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
