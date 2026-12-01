@@ -1,52 +1,38 @@
 import mongoose from 'mongoose';
-import { env } from './env.config';
 import { logger } from '../shared/utils/logger';
 
 let memoryServer: { stop: () => Promise<boolean> } | null = null;
 
 export async function connectDatabase(): Promise<void> {
-  mongoose.set('strictQuery', true);
-  mongoose.connection.on('connected', () => logger.info('MongoDB connection established'));
-  mongoose.connection.on('error', (err) => {
-    if (env.IS_PROD) logger.error({ err }, 'MongoDB connection error');
+  const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/strangerchat';
+  const isProd = process.env.NODE_ENV === 'production';
+
+  mongoose.connection.on('disconnected', () => {
+    logger.warn('MongoDB disconnected');
   });
-  mongoose.connection.on('disconnected', () => logger.warn('MongoDB disconnected'));
 
   try {
-    await mongoose.connect(env.MONGODB_URI, {
-      maxPoolSize: 25,
-      minPoolSize: 5,
-      serverSelectionTimeoutMS: 3000,
-      socketTimeoutMS: 45000,
-    });
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
+    logger.info('MongoDB connected');
   } catch (err) {
-    if (env.IS_PROD) throw err;
+    if (isProd || uri.startsWith('mongodb+srv://')) {
+      logger.error({ err }, 'MongoDB connection failed in production');
+      throw err;
+    }
 
     logger.warn('Local MongoDB unreachable on 27017 — starting embedded mongodb-memory-server for development');
     const { MongoMemoryServer } = await import('mongodb-memory-server');
     const mongod = await MongoMemoryServer.create();
     memoryServer = mongod;
-    await mongoose.connect(mongod.getUri('strangerchat'));
+    await mongoose.connect(mongod.getUri());
+    logger.info('Connected to embedded mongodb-memory-server');
   }
 }
 
 export async function disconnectDatabase(): Promise<void> {
-  if (mongoose.connection.readyState !== 0) {
-    await mongoose.disconnect();
-    logger.info('MongoDB connection closed gracefully');
-  }
+  await mongoose.disconnect();
   if (memoryServer) {
     await memoryServer.stop();
     memoryServer = null;
-  }
-}
-
-export async function isDatabaseHealthy(): Promise<boolean> {
-  try {
-    if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) return false;
-    await mongoose.connection.db.admin().ping();
-    return true;
-  } catch {
-    return false;
   }
 }
