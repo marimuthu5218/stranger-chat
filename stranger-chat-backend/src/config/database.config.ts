@@ -3,6 +3,10 @@ import { logger } from '../shared/utils/logger';
 
 let memoryServer: { stop: () => Promise<boolean> } | null = null;
 
+export function isDatabaseHealthy(): boolean {
+  return mongoose.connection.readyState === 1;
+}
+
 export async function connectDatabase(): Promise<void> {
   const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/strangerchat';
   const isProd = process.env.NODE_ENV === 'production';
