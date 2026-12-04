@@ -113,7 +113,10 @@ export class WebRtcService {
     for (const track of local.getTracks()) pc.addTrack(track, local);
 
     pc.ontrack = (event) => {
-      for (const track of event.streams[0]?.getTracks() || [event.track]) remote.addTrack(track);
+      for (const track of event.streams[0]?.getTracks() || [event.track]) {
+        if (!remote.getTracks().some((t) => t.id === track.id)) remote.addTrack(track);
+      }
+      this.remoteStream.set(new MediaStream(remote.getTracks()));
       this.remoteStream.set(new MediaStream(remote.getTracks()));
     };
     pc.onicecandidate = (event) => {
