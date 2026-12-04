@@ -8,7 +8,7 @@ export function isDatabaseHealthy(): boolean {
 }
 
 export async function connectDatabase(): Promise<void> {
-  const uri = process.env.MONGODB_URI || 'mongodb+srv://navakkudimarimuthu_db_user:<db_password>@strangerchat.xdceagw.mongodb.net/';
+  const uri = process.env.MONGODB_URI || 'mongodb+srv://strangerchatadmin:Strangerchat2026@strangerchat.fayno5c.mongodb.net/strangerchat?retryWrites=true&w=majority';
   const isProd = process.env.NODE_ENV === 'production';
 
   mongoose.connection.on('disconnected', () => {
