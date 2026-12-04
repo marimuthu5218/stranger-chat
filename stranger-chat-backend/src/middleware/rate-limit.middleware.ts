@@ -17,6 +17,8 @@ export function createRateLimiter(options: RateLimitOptions) {
     max: options.max,
     standardHeaders: true,
     legacyHeaders: false,
+    validate: false,
+    passOnStoreError: true,
     skip: () => env.IS_TEST,
     store:
       !env.IS_TEST && isRedisAvailable()
