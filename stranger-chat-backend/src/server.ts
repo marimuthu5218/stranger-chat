@@ -36,8 +36,7 @@ async function bootstrap(): Promise<void> {
     try {
       cleanupWorker.stop();
       await closeSocketServer();
-      await new Promise<void>((resolve, reject) => {
-        httpServer.close((err) => (err ? reject(err) : resolve()));
+      if (httpServer && httpServer.listening) await new Promise<void>((resolve, reject) => { httpServer.close((err) => (err ? reject(err) : resolve()));
       });
       await disconnectRedis();
       await disconnectDatabase();
@@ -49,8 +48,8 @@ async function bootstrap(): Promise<void> {
     }
   };
 
-  process.on('SIGINT', () => void gracefulShutdown('SIGINT'));
-  process.on('SIGTERM', () => void gracefulShutdown('SIGTERM'));
+  process.once('SIGINT', () => void gracefulShutdown('SIGINT'));
+  process.once('SIGTERM', () => void gracefulShutdown('SIGTERM'));
   process.on('unhandledRejection', (reason) => {
     logger.fatal({ reason }, 'Unhandled promise rejection');
     void gracefulShutdown('unhandledRejection');
