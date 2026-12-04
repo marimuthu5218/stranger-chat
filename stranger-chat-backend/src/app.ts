@@ -69,7 +69,7 @@ export function createApp(): Express {
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || env.ALLOWED_ORIGINS.includes(origin)) {
+        if (!origin || env.ALLOWED_ORIGINS.includes(origin) || /^https:\/\/stranger-chat(-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)) {
           callback(null, true);
           return;
         }
