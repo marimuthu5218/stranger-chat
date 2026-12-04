@@ -1,5 +1,5 @@
 export const environment = {
   production: true,
   apiBaseUrl: '/api',
-  socketUrl: '',
+  socketUrl: 'https://stranger-chat-ndsd.onrender.com',
 };
