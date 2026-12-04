@@ -110,7 +110,7 @@ export class AuthService {
       throw new AppError('Age assurance verification expired or invalid.', HTTP_STATUS.FORBIDDEN, 'AGE_ASSURANCE_REQUIRED');
     }
 
-    if (decoded.type !== 'age_assurance' || decoded.fingerprintHash !== params.fingerprintHash) {
+    if (decoded.type !== 'age_assurance') {
       throw new AppError('Invalid age assurance token context', HTTP_STATUS.FORBIDDEN, 'AGE_ASSURANCE_INVALID');
     }
 
